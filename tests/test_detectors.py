@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+
+import pytest
+
+from log_anonymizer.detectors import (
+    detect_aws_access_key_id,
+    detect_aws_secret_key,
+    detect_basic_auth,
+    detect_bearer,
+    detect_credit_card,
+    detect_email,
+    detect_github_token,
+    detect_ipv4,
+    detect_ipv6,
+    detect_jwt,
+    detect_phone,
+    detect_ssn,
+)
+
+Match = tuple[int, int, str, str]
+Detector = Callable[[str], Iterable[Match]]
+
+
+def matched_texts(detector: Detector, text: str) -> list[str]:
+    return [match[3] for match in detector(text)]
+
+
+class TestIPv4Detector:
+    def test_matches_valid_ipv4_addresses(self) -> None:
+        assert matched_texts(detect_ipv4, "src=10.0.0.7 dst=192.168.1.25") == [
+            "10.0.0.7",
+            "192.168.1.25",
+        ]
+
+    def test_rejects_out_of_range_values(self) -> None:
+        assert matched_texts(detect_ipv4, "bad=999.10.10.10 and 256.1.1.1") == []
+
+
+class TestIPv6Detector:
+    def test_matches_canonical_and_compressed_ipv6(self) -> None:
+        text = "canonical=2001:0db8:85a3:0000:0000:8a2e:0370:7334 compressed=2001:db8::1"
+        assert matched_texts(detect_ipv6, text) == [
+            "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+            "2001:db8::1",
+        ]
+
+    def test_rejects_malformed_ipv6(self) -> None:
+        assert matched_texts(detect_ipv6, "broken=2001:::1 and 2001:db8::12345") == []
+
+
+class TestEmailDetector:
+    def test_matches_practical_email_addresses(self) -> None:
+        text = "owner=alice.smith+alerts@example.co.uk"
+        assert matched_texts(detect_email, text) == ["alice.smith+alerts@example.co.uk"]
+
+    def test_rejects_invalid_email_shapes(self) -> None:
+        assert matched_texts(detect_email, "bad=alice@@example.com and alice@example") == []
+
+
+class TestCreditCardDetector:
+    def test_matches_luhn_valid_cards(self) -> None:
+        text = "visa=4111 1111 1111 1111 amex=378282246310005"
+        assert matched_texts(detect_credit_card, text) == [
+            "4111 1111 1111 1111",
+            "378282246310005",
+        ]
+
+    def test_rejects_luhn_invalid_candidates(self) -> None:
+        assert matched_texts(detect_credit_card, "bad=4111 1111 1111 1112") == []
+
+    def test_rejects_short_digit_runs(self) -> None:
+        assert matched_texts(detect_credit_card, "bad=1234-5678-9012") == []
+
+
+class TestSSNDetector:
+    def test_matches_valid_ssns(self) -> None:
+        assert matched_texts(detect_ssn, "ssn=123-45-6789") == ["123-45-6789"]
+
+    @pytest.mark.parametrize(
+        "value",
+        ["000-12-3456", "666-12-3456", "900-12-3456", "123-00-4567", "123-45-0000"],
+    )
+    def test_rejects_invalid_ranges(self, value: str) -> None:
+        assert matched_texts(detect_ssn, f"bad={value}") == []
+
+
+class TestAwsAccessKeyIdDetector:
+    def test_matches_access_key_ids(self) -> None:
+        assert matched_texts(
+            detect_aws_access_key_id,
+            "key=AKIAIOSFODNN7EXAMPLE another=ASIA1234567890ABCDEF",
+        ) == ["AKIAIOSFODNN7EXAMPLE", "ASIA1234567890ABCDEF"]
+
+    def test_rejects_wrong_length_or_case(self) -> None:
+        assert (
+            matched_texts(
+                detect_aws_access_key_id,
+                "bad=akiaIOSFODNN7EXAMPLE and AKIA1234",
+            )
+            == []
+        )
+
+
+class TestAwsSecretKeyDetector:
+    def test_matches_40_character_base64ish_secrets(self) -> None:
+        text = "secret=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        assert matched_texts(detect_aws_secret_key, text) == [
+            "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        ]
+
+    def test_rejects_invalid_length_or_characters(self) -> None:
+        assert matched_texts(detect_aws_secret_key, "bad=shortsecret and abc:def") == []
+
+
+class TestGitHubTokenDetector:
+    def test_matches_github_tokens(self) -> None:
+        text = "token=ghp_abcdefghijklmnopqrstuvwxyzABCD1234567890"
+        assert matched_texts(detect_github_token, text) == [
+            "ghp_abcdefghijklmnopqrstuvwxyzABCD1234567890"
+        ]
+
+    def test_rejects_short_tokens(self) -> None:
+        assert matched_texts(detect_github_token, "bad=ghp_short") == []
+
+
+class TestJwtDetector:
+    def test_matches_jwts(self) -> None:
+        text = "jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signature_123"
+        assert matched_texts(detect_jwt, text) == [
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signature_123"
+        ]
+
+    def test_rejects_non_jwt_triplets(self) -> None:
+        assert matched_texts(detect_jwt, "bad=abc.def.ghi") == []
+
+
+class TestBearerDetector:
+    def test_matches_authorization_bearer_headers(self) -> None:
+        text = "Authorization: Bearer abc.DEF-123_~+/="
+        assert matched_texts(detect_bearer, text) == [text]
+
+    def test_rejects_non_bearer_authorization_headers(self) -> None:
+        assert matched_texts(detect_bearer, "Authorization: Token abc123") == []
+
+
+class TestBasicAuthDetector:
+    def test_matches_authorization_basic_headers(self) -> None:
+        text = "authorization: basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
+        assert matched_texts(detect_basic_auth, text) == [text]
+
+    def test_rejects_invalid_basic_payloads(self) -> None:
+        assert matched_texts(detect_basic_auth, "Authorization: Basic not*base64") == []
+
+
+class TestPhoneDetector:
+    def test_matches_phone_numbers(self) -> None:
+        text = "call +1 (415) 555-2671 or 415-555-2671"
+        assert matched_texts(detect_phone, text) == ["+1 (415) 555-2671", "415-555-2671"]
+
+    def test_rejects_too_short_number_shapes(self) -> None:
+        assert matched_texts(detect_phone, "bad=12345 or 12-34-56") == []
