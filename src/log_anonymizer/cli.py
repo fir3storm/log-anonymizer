@@ -74,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--version",
         action="version",
-        version=f"log-anonymizer {__version__}",
+        version=f"log-anonymizer {__version__} — powered by Abhirup Guha",
     )
     return parser
 
