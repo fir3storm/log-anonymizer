@@ -10,17 +10,26 @@ from log_anonymizer.detectors import (
     detect_basic_auth,
     detect_bearer,
     detect_credit_card,
+    detect_database_url,
     detect_email,
     detect_github_token,
     detect_ipv4,
     detect_ipv6,
     detect_jwt,
+    detect_openai_api_key,
     detect_phone,
+    detect_private_key,
+    detect_slack_token,
     detect_ssn,
+    detect_stripe_key,
 )
 
 Match = tuple[int, int, str, str]
 Detector = Callable[[str], Iterable[Match]]
+
+
+def secret_fixture(*parts: str) -> str:
+    return "".join(parts)
 
 
 def matched_texts(detector: Detector, text: str) -> list[str]:
@@ -105,10 +114,9 @@ class TestAwsAccessKeyIdDetector:
 
 class TestAwsSecretKeyDetector:
     def test_matches_40_character_base64ish_secrets(self) -> None:
-        text = "secret=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-        assert matched_texts(detect_aws_secret_key, text) == [
-            "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-        ]
+        token = secret_fixture("wJalrXUtnFEMI", "/K7MDENG/bPxRfiCY", "EXAMPLEKEY")
+        text = f"secret={token}"
+        assert matched_texts(detect_aws_secret_key, text) == [token]
 
     def test_rejects_invalid_length_or_characters(self) -> None:
         assert matched_texts(detect_aws_secret_key, "bad=shortsecret and abc:def") == []
@@ -116,13 +124,75 @@ class TestAwsSecretKeyDetector:
 
 class TestGitHubTokenDetector:
     def test_matches_github_tokens(self) -> None:
-        text = "token=ghp_abcdefghijklmnopqrstuvwxyzABCD1234567890"
-        assert matched_texts(detect_github_token, text) == [
-            "ghp_abcdefghijklmnopqrstuvwxyzABCD1234567890"
-        ]
+        token = secret_fixture("ghp", "_", "abcdefghijklmnopqrstuvwxyzABCD1234567890")
+        text = f"token={token}"
+        assert matched_texts(detect_github_token, text) == [token]
+
+    def test_matches_fine_grained_github_tokens(self) -> None:
+        token = secret_fixture("github", "_pat_", "11AAAAAAA0abcdefghijklmnopqrstuvwxyz_1234567890")
+        text = f"token={token}"
+        assert matched_texts(detect_github_token, text) == [token]
 
     def test_rejects_short_tokens(self) -> None:
         assert matched_texts(detect_github_token, "bad=ghp_short") == []
+
+
+class TestOpenAiApiKeyDetector:
+    def test_matches_project_and_legacy_key_shapes(self) -> None:
+        project_key = secret_fixture("sk", "-proj-", "abcdefghijklmnopqrstuvwxyz_123456")
+        legacy_key = secret_fixture("sk", "-", "abcdefghijklmnopqrstuvwxyz123456")
+        text = f"project={project_key} legacy={legacy_key}"
+        assert matched_texts(detect_openai_api_key, text) == [
+            project_key,
+            legacy_key,
+        ]
+
+    def test_rejects_short_keys(self) -> None:
+        assert matched_texts(detect_openai_api_key, "bad=sk-short") == []
+
+
+class TestSlackTokenDetector:
+    def test_matches_common_slack_token_shapes(self) -> None:
+        token = secret_fixture("xox", "b-", "123456789012-abcdefghijkl")
+        text = f"bot={token} app=xapp-not-a-token"
+        assert matched_texts(detect_slack_token, text) == [token]
+
+
+class TestStripeKeyDetector:
+    def test_matches_secret_and_restricted_keys(self) -> None:
+        secret_key = secret_fixture("sk", "_live_", "abcdefghijklmnopqrstuvwxyz")
+        restricted_key = secret_fixture("rk", "_test_", "1234567890abcdef")
+        text = f"stripe={secret_key} rk={restricted_key}"
+        assert matched_texts(detect_stripe_key, text) == [
+            secret_key,
+            restricted_key,
+        ]
+
+
+class TestDatabaseUrlDetector:
+    def test_matches_credential_bearing_database_urls(self) -> None:
+        url = secret_fixture(
+            "postgresql://user:",
+            "p%40ss",
+            "@example.com:5432/app?sslmode=require",
+        )
+        text = f"db={url}"
+        assert matched_texts(detect_database_url, text) == [url]
+
+    def test_rejects_urls_without_credentials(self) -> None:
+        assert matched_texts(detect_database_url, "db=postgresql://example.com/app") == []
+
+
+class TestPrivateKeyDetector:
+    def test_matches_single_line_private_key_blocks(self) -> None:
+        key = secret_fixture(
+            "-----BEGIN ",
+            "PRIVATE KEY-----",
+            "abc123",
+            "-----END PRIVATE KEY-----",
+        )
+        text = f"key={key}"
+        assert matched_texts(detect_private_key, text) == [key]
 
 
 class TestJwtDetector:
@@ -139,7 +209,7 @@ class TestJwtDetector:
 class TestBearerDetector:
     def test_matches_authorization_bearer_headers(self) -> None:
         text = "Authorization: Bearer abc.DEF-123_~+/="
-        assert matched_texts(detect_bearer, text) == [text]
+        assert matched_texts(detect_bearer, text) == ["abc.DEF-123_~+/="]
 
     def test_rejects_non_bearer_authorization_headers(self) -> None:
         assert matched_texts(detect_bearer, "Authorization: Token abc123") == []
@@ -148,7 +218,7 @@ class TestBearerDetector:
 class TestBasicAuthDetector:
     def test_matches_authorization_basic_headers(self) -> None:
         text = "authorization: basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
-        assert matched_texts(detect_basic_auth, text) == [text]
+        assert matched_texts(detect_basic_auth, text) == ["QWxhZGRpbjpvcGVuIHNlc2FtZQ=="]
 
     def test_rejects_invalid_basic_payloads(self) -> None:
         assert matched_texts(detect_basic_auth, "Authorization: Basic not*base64") == []

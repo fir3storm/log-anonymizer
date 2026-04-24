@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import sys
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import TextIO
 
@@ -41,6 +43,22 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["redact", "hash", "placeholder"],
         default="redact",
         help="How to replace each match (default: redact).",
+    )
+    parser.add_argument(
+        "--hash-key",
+        default=None,
+        help="HMAC key for hash mode. Prefer --hash-key-env to avoid shell history.",
+    )
+    parser.add_argument(
+        "--hash-key-env",
+        default=None,
+        help="Read the HMAC key for hash mode from this environment variable.",
+    )
+    parser.add_argument(
+        "--hash-length",
+        type=int,
+        default=8,
+        help="Hex digest characters for hash mode, 8-64 (default: 8).",
     )
     parser.add_argument(
         "--rules",
@@ -82,6 +100,21 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    input_paths = [Path(path) for path in args.input]
+    output_path = Path(args.output) if args.output is not None else None
+
+    if output_path is not None:
+        same_paths = [
+            input_path
+            for input_path in input_paths
+            if input_path.resolve() == output_path.resolve()
+        ]
+        if same_paths:
+            print(
+                f"error: refusing to use the same file for --input and --output: {same_paths[0]}",
+                file=sys.stderr,
+            )
+            return 2
 
     try:
         rules = resolve_rules(
@@ -94,15 +127,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        mode = build_mode(args.mode)
+        hash_key = _resolve_hash_key(args)
+        mode = build_mode(args.mode, hash_key=hash_key, hash_length=args.hash_length)
     except ValueError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
     with contextlib.ExitStack() as stack:
         sources: list[TextIO]
-        if args.input:
-            sources = [stack.enter_context(open(path, encoding="utf-8")) for path in args.input]
+        if input_paths:
+            sources = [stack.enter_context(open(path, encoding="utf-8")) for path in input_paths]
         else:
             sources = [sys.stdin]
 
@@ -111,18 +145,52 @@ def main(argv: list[str] | None = None) -> int:
         elif args.output is None:
             dest = sys.stdout
         else:
-            dest = stack.enter_context(open(args.output, "w", encoding="utf-8"))
+            dest = stack.enter_context(open(output_path, "w", encoding="utf-8"))
 
-        total_counts: dict[str, int] = {}
-        for source in sources:
-            counts = anonymize_stream(source, dest, rules, mode)
-            for kind, value in counts.items():
-                total_counts[kind] = total_counts.get(kind, 0) + value
+        total_counts = anonymize_stream(_iter_sources_with_boundaries(sources), dest, rules, mode)
 
     if args.dry_run:
         _print_dry_run_summary(total_counts, args.format)
 
     return 0
+
+
+def _resolve_hash_key(args: argparse.Namespace) -> bytes | None:
+    hash_options_used = args.hash_key is not None or args.hash_key_env is not None
+    hash_options_used = hash_options_used or args.hash_length != 8
+    if args.mode != "hash" and hash_options_used:
+        raise ValueError("--hash-* options require --mode hash")
+
+    if args.hash_key is not None and args.hash_key_env is not None:
+        raise ValueError("--hash-key and --hash-key-env cannot be used together")
+
+    if args.hash_key_env is not None:
+        value = os.environ.get(args.hash_key_env)
+        if value is None:
+            raise ValueError(f"environment variable {args.hash_key_env!r} is not set")
+        if value == "":
+            raise ValueError(f"environment variable {args.hash_key_env!r} is empty")
+        return value.encode("utf-8")
+
+    if args.hash_key is not None:
+        if args.hash_key == "":
+            raise ValueError("--hash-key cannot be empty")
+        return args.hash_key.encode("utf-8")
+
+    return None
+
+
+def _iter_sources_with_boundaries(sources: Iterable[TextIO]) -> Iterator[str]:
+    """Yield all source lines, adding a newline between adjacent file contents."""
+
+    needs_boundary = False
+    for source in sources:
+        for line in source:
+            if needs_boundary:
+                yield "\n"
+                needs_boundary = False
+            yield line
+            needs_boundary = not line.endswith("\n")
 
 
 def _print_dry_run_summary(counts: dict[str, int], output_format: str) -> None:

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -20,8 +21,20 @@ class RedactMode:
 
 @dataclass
 class HashMode:
+    key: bytes | None = None
+    digest_length: int = 8
+
+    def __post_init__(self) -> None:
+        if not 8 <= self.digest_length <= 64:
+            raise ValueError("hash digest length must be between 8 and 64 characters")
+
     def render(self, matched_text: str, kind: str) -> str:
-        digest = hashlib.sha256(matched_text.encode("utf-8")).hexdigest()[:8]
+        value = matched_text.encode("utf-8")
+        if self.key is None:
+            digest = hashlib.sha256(value).hexdigest()
+        else:
+            digest = hmac.new(self.key, value, hashlib.sha256).hexdigest()
+        digest = digest[: self.digest_length]
         return f"[{kind.upper()}:{digest}]"
 
 
@@ -38,11 +51,11 @@ class PlaceholderMode:
         return f"<<<{kind.upper()}_{self._known[key]}>>>"
 
 
-def build_mode(name: str) -> Mode:
+def build_mode(name: str, *, hash_key: bytes | None = None, hash_length: int = 8) -> Mode:
     if name == "redact":
         return RedactMode()
     if name == "hash":
-        return HashMode()
+        return HashMode(key=hash_key, digest_length=hash_length)
     if name == "placeholder":
         return PlaceholderMode()
     raise ValueError(f"unknown mode: {name!r}")

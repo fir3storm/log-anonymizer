@@ -77,7 +77,19 @@ def test_bearer_match_wins_over_jwt_inside_authorization_header() -> None:
     kinds = [match[2] for match in matches]
     assert "bearer" in kinds
     assert "jwt" not in kinds
-    assert "[REDACTED:BEARER]" in rewritten
+    assert rewritten == "Authorization: Bearer [REDACTED:BEARER]"
+
+
+def test_database_url_match_wins_over_email_inside_url() -> None:
+    rules = resolve_rules()
+    mode = RedactMode()
+    line = "db=postgres://user:pass@example.com/app"
+
+    rewritten, matches = anonymize_line(line, rules, mode)
+
+    kinds = [match[2] for match in matches]
+    assert kinds == ["database_url"]
+    assert rewritten == "db=[REDACTED:DATABASE_URL]"
 
 
 def test_dry_run_returns_counts_without_writing() -> None:

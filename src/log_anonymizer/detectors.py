@@ -30,10 +30,24 @@ _CREDIT_CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
 _SSN_RE = re.compile(r"\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b")
 _AWS_ACCESS_KEY_ID_RE = re.compile(r"\b(?:AKIA|ASIA|AROA|AIPA|ANPA|ANVA|AGPA)[0-9A-Z]{16}\b")
 _AWS_SECRET_KEY_RE = re.compile(r"(?<![A-Za-z0-9/+])[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+])")
-_GITHUB_TOKEN_RE = re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b")
+_GITHUB_TOKEN_RE = re.compile(
+    r"\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b"
+)
+_OPENAI_API_KEY_RE = re.compile(
+    r"\b(?:sk-(?:proj|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{20,})\b"
+)
+_SLACK_TOKEN_RE = re.compile(r"\b(?:xox[baprs]-[A-Za-z0-9-]{10,}|xoxe-[A-Za-z0-9-]{10,})\b")
+_STRIPE_KEY_RE = re.compile(r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b")
+_DATABASE_URL_RE = re.compile(
+    r"\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis)://[^\s'\"]+:[^\s'\"]+@[^\s'\"]+",
+    re.IGNORECASE,
+)
+_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
+)
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")
-_BEARER_RE = re.compile(r"Authorization:\s*Bearer\s+[A-Za-z0-9._~+/=-]+(?=\s|$)", re.IGNORECASE)
-_BASIC_AUTH_RE = re.compile(r"Authorization:\s*Basic\s+[A-Za-z0-9+/=]+(?=\s|$)", re.IGNORECASE)
+_BEARER_RE = re.compile(r"\bAuthorization:\s*Bearer\s+([A-Za-z0-9._~+/=-]+)(?=\s|$)", re.IGNORECASE)
+_BASIC_AUTH_RE = re.compile(r"\bAuthorization:\s*Basic\s+([A-Za-z0-9+/=]+)(?=\s|$)", re.IGNORECASE)
 _PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{6,14}\d(?!\w)")
 
 __all__ = [
@@ -48,8 +62,13 @@ __all__ = [
     "detect_ipv4",
     "detect_ipv6",
     "detect_jwt",
+    "detect_database_url",
+    "detect_openai_api_key",
     "detect_phone",
+    "detect_private_key",
+    "detect_slack_token",
     "detect_ssn",
+    "detect_stripe_key",
 ]
 
 
@@ -65,6 +84,14 @@ def _iter_matches(
         if validator is not None and not validator(matched_text):
             continue
         yield match.start(), match.end(), kind, matched_text
+
+
+def _iter_group_matches(
+    text: str, pattern: re.Pattern[str], kind: str, group: int
+) -> Iterator[Match]:
+    for match in pattern.finditer(text):
+        matched_text = match.group(group)
+        yield match.start(group), match.end(group), kind, matched_text
 
 
 def _is_plausible_phone_number(value: str) -> bool:
@@ -104,16 +131,36 @@ def detect_github_token(text: str) -> Iterator[Match]:
     yield from _iter_matches(text, _GITHUB_TOKEN_RE, "github_token")
 
 
+def detect_openai_api_key(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _OPENAI_API_KEY_RE, "openai_api_key")
+
+
+def detect_slack_token(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _SLACK_TOKEN_RE, "slack_token")
+
+
+def detect_stripe_key(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _STRIPE_KEY_RE, "stripe_key")
+
+
+def detect_database_url(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _DATABASE_URL_RE, "database_url")
+
+
+def detect_private_key(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _PRIVATE_KEY_RE, "private_key")
+
+
 def detect_jwt(text: str) -> Iterator[Match]:
     yield from _iter_matches(text, _JWT_RE, "jwt")
 
 
 def detect_bearer(text: str) -> Iterator[Match]:
-    yield from _iter_matches(text, _BEARER_RE, "bearer")
+    yield from _iter_group_matches(text, _BEARER_RE, "bearer", 1)
 
 
 def detect_basic_auth(text: str) -> Iterator[Match]:
-    yield from _iter_matches(text, _BASIC_AUTH_RE, "basic_auth")
+    yield from _iter_group_matches(text, _BASIC_AUTH_RE, "basic_auth", 1)
 
 
 def detect_phone(text: str) -> Iterator[Match]:
