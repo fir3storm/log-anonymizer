@@ -7,21 +7,29 @@ import pytest
 from log_anonymizer.detectors import (
     detect_aws_access_key_id,
     detect_aws_secret_key,
+    detect_azure_connection_string,
+    detect_azure_sas_token,
     detect_basic_auth,
     detect_bearer,
+    detect_cidr,
     detect_credit_card,
     detect_database_url,
     detect_email,
+    detect_gcp_api_key,
     detect_github_token,
+    detect_iban,
     detect_ipv4,
     detect_ipv6,
     detect_jwt,
+    detect_kv_secret,
+    detect_mac_address,
     detect_openai_api_key,
     detect_phone,
     detect_private_key,
     detect_slack_token,
     detect_ssn,
     detect_stripe_key,
+    detect_uuid,
 )
 
 Match = tuple[int, int, str, str]
@@ -231,3 +239,95 @@ class TestPhoneDetector:
 
     def test_rejects_too_short_number_shapes(self) -> None:
         assert matched_texts(detect_phone, "bad=12345 or 12-34-56") == []
+
+
+class TestGcpApiKeyDetector:
+    def test_matches_valid_gcp_api_keys(self) -> None:
+        key = secret_fixture("AIzaSy", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p67")
+        text = f"key={key}"
+        assert matched_texts(detect_gcp_api_key, text) == [key]
+
+    def test_rejects_invalid_gcp_api_key_shapes(self) -> None:
+        assert matched_texts(detect_gcp_api_key, "bad=AIzaSyShort and BIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p") == []
+
+
+class TestMacAddressDetector:
+    def test_matches_colon_and_hyphen_mac_addresses(self) -> None:
+        text = "mac1=00:1A:2B:3C:4D:5E mac2=00-1a-2b-3c-4d-5e"
+        assert matched_texts(detect_mac_address, text) == [
+            "00:1A:2B:3C:4D:5E",
+            "00-1a-2b-3c-4d-5e",
+        ]
+
+    def test_rejects_malformed_mac_addresses(self) -> None:
+        assert matched_texts(detect_mac_address, "bad=00:1A:2B:3C:4D and 001A2B3C4D5E") == []
+
+
+class TestUuidDetector:
+    def test_matches_valid_uuids(self) -> None:
+        uuid_str = "123e4567-e89b-12d3-a456-426614174000"
+        text = f"uuid={uuid_str}"
+        assert matched_texts(detect_uuid, text) == [uuid_str]
+
+    def test_rejects_invalid_uuids(self) -> None:
+        assert matched_texts(detect_uuid, "bad=123e4567-e89b-62d3-a456-426614174000") == []
+
+
+class TestIbanDetector:
+    def test_matches_valid_iban_shapes(self) -> None:
+        text = "iban1=DE89370400440532013000 iban2=GB31BARC20040112345678"
+        assert matched_texts(detect_iban, text) == [
+            "DE89370400440532013000",
+            "GB31BARC20040112345678",
+        ]
+
+    def test_rejects_invalid_iban_shapes(self) -> None:
+        assert matched_texts(detect_iban, "bad=DE89370400") == []
+
+
+class TestKvSecretDetector:
+    def test_matches_key_value_secrets(self) -> None:
+        text = 'password=supersecret api_key: "abc123xyz" Access_Token = my-token-value'
+        assert matched_texts(detect_kv_secret, text) == [
+            "supersecret",
+            "abc123xyz",
+            "my-token-value",
+        ]
+
+    def test_rejects_non_secret_keys(self) -> None:
+        assert matched_texts(detect_kv_secret, "user=john_doe status=ok") == []
+
+
+class TestCidrDetector:
+    def test_matches_valid_cidr_ranges(self) -> None:
+        text = "subnet=10.0.0.0/8 host=192.168.1.0/24 link=10.0.0.1/32"
+        assert matched_texts(detect_cidr, text) == [
+            "10.0.0.0/8",
+            "192.168.1.0/24",
+            "10.0.0.1/32",
+        ]
+
+    def test_rejects_invalid_cidr_ranges(self) -> None:
+        assert matched_texts(detect_cidr, "bad=999.0.0.0/24 and 10.0.0.0/33") == []
+
+
+class TestAzureConnectionStringDetector:
+    def test_matches_azure_connection_strings(self) -> None:
+        conn = "DefaultEndpointsProtocol=https;AccountName=myaccount;AccountKey=abc123DEF456=="
+        text = f"azure={conn}"
+        assert matched_texts(detect_azure_connection_string, text) == [conn]
+
+    def test_rejects_invalid_connection_strings(self) -> None:
+        assert matched_texts(detect_azure_connection_string, "bad=DefaultEndpointsProtocol=https;AccountName=myaccount") == []
+
+
+class TestAzureSasTokenDetector:
+    def test_matches_azure_sas_tokens(self) -> None:
+        sas1 = "?sv=2020-08-04&ss=b&srt=c&sp=rwdlacu&se=2022-09-01T00:00:00Z&st=2022-08-01T00:00:00Z&spr=https&sig=abcdef123456"
+        sas2 = "sv=2021-06-08&sig=M32%2Babc"
+        text = f"url=https://storage.blob.core.windows.net/c{sas1} token={sas2}"
+        assert matched_texts(detect_azure_sas_token, text) == [sas1, sas2]
+
+    def test_rejects_invalid_sas_tokens(self) -> None:
+        assert matched_texts(detect_azure_sas_token, "bad=sv=202-08-04") == []
+

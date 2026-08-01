@@ -49,26 +49,56 @@ _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"
 _BEARER_RE = re.compile(r"\bAuthorization:\s*Bearer\s+([A-Za-z0-9._~+/=-]+)(?=\s|$)", re.IGNORECASE)
 _BASIC_AUTH_RE = re.compile(r"\bAuthorization:\s*Basic\s+([A-Za-z0-9+/=]+)(?=\s|$)", re.IGNORECASE)
 _PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{6,14}\d(?!\w)")
+_GCP_API_KEY_RE = re.compile(r"(?<![A-Za-z0-9_-])AIzaSy[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])")
+_MAC_ADDRESS_RE = re.compile(
+    r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])"
+)
+_UUID_RE = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\b"
+)
+_IBAN_RE = re.compile(r"\b[A-Za-z]{2}\d{2}[A-Za-z0-9]{11,30}\b")
+_KV_SECRET_RE = re.compile(
+    r"(?:password|passwd|secret|api_key|access_token|private_key|auth_token)\s*[:=]\s*[\"']?([^\s\"';,]+)",
+    re.IGNORECASE,
+)
+_CIDR_RE = re.compile(
+    r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}/(?:[0-9]|[12]\d|3[0-2])\b"
+)
+_AZURE_CONNECTION_STRING_RE = re.compile(
+    r"\bDefaultEndpointsProtocol=https?;AccountName=[^;]+;AccountKey=[^;\s]+",
+    re.IGNORECASE,
+)
+_AZURE_SAS_TOKEN_RE = re.compile(
+    r"(?:[?&]?sv=\d{4}-\d{2}-\d{2}[^\s\"']*&sig=[A-Za-z0-9%._~+-]+|[?&]?sv=\d{4}-\d{2}-\d{2}&[^\s\"']+)"
+)
 
 __all__ = [
     "Match",
     "detect_aws_access_key_id",
     "detect_aws_secret_key",
+    "detect_azure_connection_string",
+    "detect_azure_sas_token",
     "detect_basic_auth",
     "detect_bearer",
+    "detect_cidr",
     "detect_credit_card",
+    "detect_database_url",
     "detect_email",
+    "detect_gcp_api_key",
     "detect_github_token",
+    "detect_iban",
     "detect_ipv4",
     "detect_ipv6",
     "detect_jwt",
-    "detect_database_url",
+    "detect_kv_secret",
+    "detect_mac_address",
     "detect_openai_api_key",
     "detect_phone",
     "detect_private_key",
     "detect_slack_token",
     "detect_ssn",
     "detect_stripe_key",
+    "detect_uuid",
 ]
 
 
@@ -165,3 +195,36 @@ def detect_basic_auth(text: str) -> Iterator[Match]:
 
 def detect_phone(text: str) -> Iterator[Match]:
     yield from _iter_matches(text, _PHONE_RE, "phone", validator=_is_plausible_phone_number)
+
+
+def detect_gcp_api_key(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _GCP_API_KEY_RE, "gcp_api_key")
+
+
+def detect_mac_address(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _MAC_ADDRESS_RE, "mac_address")
+
+
+def detect_uuid(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _UUID_RE, "uuid")
+
+
+def detect_iban(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _IBAN_RE, "iban")
+
+
+def detect_kv_secret(text: str) -> Iterator[Match]:
+    yield from _iter_group_matches(text, _KV_SECRET_RE, "kv_secret", 1)
+
+
+def detect_cidr(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _CIDR_RE, "cidr")
+
+
+def detect_azure_connection_string(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _AZURE_CONNECTION_STRING_RE, "azure_connection_string")
+
+
+def detect_azure_sas_token(text: str) -> Iterator[Match]:
+    yield from _iter_matches(text, _AZURE_SAS_TOKEN_RE, "azure_sas_token")
+

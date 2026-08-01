@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
+from pathlib import Path
 
 import pytest
 
@@ -16,6 +18,15 @@ class TestRedactMode:
         mode = RedactMode()
         assert mode.render("one", "ipv4") == "[REDACTED:IPV4]"
         assert mode.render("two", "ipv4") == "[REDACTED:IPV4]"
+
+    def test_get_mapping_and_save_mapping(self, tmp_path: Path) -> None:
+        mode = RedactMode()
+        mode.render("alice@example.com", "email")
+        assert mode.get_mapping() == {}
+
+        map_file = tmp_path / "redact_map.json"
+        mode.save_mapping(map_file)
+        assert json.loads(map_file.read_text(encoding="utf-8")) == {}
 
 
 class TestHashMode:
@@ -51,6 +62,21 @@ class TestHashMode:
         with pytest.raises(ValueError, match="digest length"):
             HashMode(digest_length=7)
 
+    def test_get_mapping_and_save_mapping(self, tmp_path: Path) -> None:
+        mode = HashMode()
+        token1 = mode.render("alice@example.com", "email")
+        token2 = mode.render("10.0.0.1", "ipv4")
+
+        mapping = mode.get_mapping()
+        assert mapping[token1] == "alice@example.com"
+        assert mapping[token2] == "10.0.0.1"
+
+        map_file = tmp_path / "hash_map.json"
+        mode.save_mapping(map_file)
+        saved_data = json.loads(map_file.read_text(encoding="utf-8"))
+        assert saved_data[token1] == "alice@example.com"
+        assert saved_data[token2] == "10.0.0.1"
+
 
 class TestPlaceholderMode:
     def test_assigns_monotonically_increasing_index_per_kind(self) -> None:
@@ -70,6 +96,28 @@ class TestPlaceholderMode:
         assert mode.render("abc", "ipv4") == "<<<IPV4_1>>>"
         assert mode.render("abc", "email") == "<<<EMAIL_1>>>"
 
+    def test_get_mapping_and_save_mapping(self, tmp_path: Path) -> None:
+        mode = PlaceholderMode()
+        p1 = mode.render("alice@example.com", "email")
+        p2 = mode.render("10.0.0.1", "ipv4")
+
+        assert p1 == "<<<EMAIL_1>>>"
+        assert p2 == "<<<IPV4_1>>>"
+
+        mapping = mode.get_mapping()
+        assert mapping == {
+            "<<<EMAIL_1>>>": "alice@example.com",
+            "<<<IPV4_1>>>": "10.0.0.1",
+        }
+
+        map_file = tmp_path / "placeholder_map.json"
+        mode.save_mapping(map_file)
+        saved_data = json.loads(map_file.read_text(encoding="utf-8"))
+        assert saved_data == {
+            "<<<EMAIL_1>>>": "alice@example.com",
+            "<<<IPV4_1>>>": "10.0.0.1",
+        }
+
 
 class TestBuildMode:
     def test_builds_each_supported_mode(self) -> None:
@@ -87,3 +135,4 @@ class TestBuildMode:
     def test_rejects_unknown_mode(self) -> None:
         with pytest.raises(ValueError, match="unknown mode"):
             build_mode("bogus")
+

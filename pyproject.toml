@@ -17,6 +17,8 @@ dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]
 log-anonymizer = "log_anonymizer.cli:main"
+log-anonymizer-ui = "log_anonymizer.web:run_ui_cli"
+log-anonymizer-menu = "log_anonymizer.launcher:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

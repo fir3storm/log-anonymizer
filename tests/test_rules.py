@@ -12,11 +12,34 @@ class TestBuiltinRules:
         kinds = [rule.kind for rule in builtin_rules()]
         assert kinds.index("credit_card") < kinds.index("phone")
         assert kinds.index("bearer") < kinds.index("jwt")
+        assert kinds.index("cidr") < kinds.index("ipv4")
 
-    def test_marks_aws_secret_key_as_disabled_by_default(self) -> None:
+    def test_marks_disabled_by_default_rules(self) -> None:
         rules = {rule.kind: rule for rule in builtin_rules()}
         assert not rules["aws_secret_key"].enabled_by_default
+        assert not rules["kv_secret"].enabled_by_default
         assert rules["email"].enabled_by_default
+        assert rules["gcp_api_key"].enabled_by_default
+        assert rules["mac_address"].enabled_by_default
+        assert rules["uuid"].enabled_by_default
+        assert rules["iban"].enabled_by_default
+        assert rules["cidr"].enabled_by_default
+        assert rules["azure_connection_string"].enabled_by_default
+        assert rules["azure_sas_token"].enabled_by_default
+
+    def test_all_new_builtin_rules_registered(self) -> None:
+        kinds = {rule.kind for rule in builtin_rules()}
+        expected_new_kinds = {
+            "gcp_api_key",
+            "mac_address",
+            "uuid",
+            "iban",
+            "kv_secret",
+            "cidr",
+            "azure_connection_string",
+            "azure_sas_token",
+        }
+        assert expected_new_kinds.issubset(kinds)
 
 
 class TestLoadCustomRules:
