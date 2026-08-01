@@ -7,7 +7,6 @@ import argparse
 import http.server
 import json
 import re
-import socketserver
 import sys
 import threading
 import tomllib
@@ -75,11 +74,11 @@ def _dict_to_toml(data: dict[str, Any], table_header: str | None = None) -> str:
     for key, value in data.items():
         if isinstance(value, bool):
             v_str = "true" if value else "false"
-        elif isinstance(value, (int, float)):
+        elif isinstance(value, int | float):
             v_str = str(value)
         elif isinstance(value, str):
             v_str = json.dumps(value)
-        elif isinstance(value, (list, tuple)):
+        elif isinstance(value, list | tuple):
             items = [json.dumps(str(item)) for item in value]
             v_str = f"[{', '.join(items)}]"
         elif isinstance(value, dict):
@@ -147,7 +146,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     body {
       background-color: var(--bg-main);
-      background-image: 
+      background-image:
         radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 40%),
         radial-gradient(circle at 85% 75%, rgba(168, 85, 247, 0.08) 0%, transparent 40%),
         radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.05) 0%, transparent 60%);
@@ -1655,18 +1654,20 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
             if query_val:
                 q_lower = query_val.lower()
                 mapping = {
-                    k: v
-                    for k, v in mapping.items()
-                    if q_lower in k.lower() or q_lower in v.lower()
+                    k: v for k, v in mapping.items() if q_lower in k.lower() or q_lower in v.lower()
                 }
-            res_body = json.dumps({
-                "mapping": mapping,
-                "count": len(mapping),
-            }).encode("utf-8")
+            res_body = json.dumps(
+                {
+                    "mapping": mapping,
+                    "count": len(mapping),
+                }
+            ).encode("utf-8")
             self._send_response(200, "application/json; charset=utf-8", res_body)
 
         elif path == "/api/config":
-            config_path_param = query_params.get("path", [None])[0] or query_params.get("config_path", [None])[0]
+            config_path_param = (
+                query_params.get("path", [None])[0] or query_params.get("config_path", [None])[0]
+            )
             if config_path_param:
                 target_path = Path(config_path_param)
             else:
@@ -1690,12 +1691,14 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
                     self._send_error_json(400, f"Error reading configuration file: {err}")
                     return
 
-            res_body = json.dumps({
-                "config_file": str(target_path),
-                "exists": exists,
-                "config": config_dict,
-                "raw_toml": raw_toml,
-            }).encode("utf-8")
+            res_body = json.dumps(
+                {
+                    "config_file": str(target_path),
+                    "exists": exists,
+                    "config": config_dict,
+                    "raw_toml": raw_toml,
+                }
+            ).encode("utf-8")
             self._send_response(200, "application/json; charset=utf-8", res_body)
 
         else:
@@ -1730,12 +1733,12 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
     def _handle_post_anonymize(self, data: dict[str, Any]) -> None:
         text = data.get("text", "")
         mode_str = data.get("mode", "redact")
-        detectors = data.get("detectors", None)
-        hash_key_val = data.get("hash_key", None)
+        detectors = data.get("detectors")
+        hash_key_val = data.get("hash_key")
         hash_key = str(hash_key_val).encode("utf-8") if hash_key_val is not None else None
         hash_length = int(data.get("hash_length", 8))
-        allow_domains = data.get("allow_domains", None)
-        allow_ips = data.get("allow_ips", None)
+        allow_domains = data.get("allow_domains")
+        allow_ips = data.get("allow_ips")
         parse_json = bool(data.get("parse_json", False))
 
         try:
@@ -1794,22 +1797,26 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
 
         elif action == "export":
             mapping = get_session_mapping()
-            res_body = json.dumps({
-                "mapping": mapping,
-                "count": len(mapping),
-                "json_str": json.dumps(mapping, indent=2),
-            }).encode("utf-8")
+            res_body = json.dumps(
+                {
+                    "mapping": mapping,
+                    "count": len(mapping),
+                    "json_str": json.dumps(mapping, indent=2),
+                }
+            ).encode("utf-8")
             self._send_response(200, "application/json; charset=utf-8", res_body)
 
         elif action == "revert" or "text" in data:
             text = data.get("text", "")
             mapping = get_session_mapping()
             reverted, count = revert_text_with_mapping(text, mapping)
-            res_body = json.dumps({
-                "reverted_text": reverted,
-                "replaced_count": count,
-                "mapping_used_count": len(mapping),
-            }).encode("utf-8")
+            res_body = json.dumps(
+                {
+                    "reverted_text": reverted,
+                    "replaced_count": count,
+                    "mapping_used_count": len(mapping),
+                }
+            ).encode("utf-8")
             self._send_response(200, "application/json; charset=utf-8", res_body)
 
         elif action in ("set", "import") or "mapping" in data:
@@ -1818,13 +1825,17 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
                 self._send_error_json(400, "mapping parameter must be a JSON object dictionary")
                 return
             set_session_mapping(new_map)
-            res_body = json.dumps({"success": True, "count": len(new_map), "mapping": new_map}).encode("utf-8")
+            res_body = json.dumps(
+                {"success": True, "count": len(new_map), "mapping": new_map}
+            ).encode("utf-8")
             self._send_response(200, "application/json; charset=utf-8", res_body)
 
         elif action == "search":
             query = str(data.get("query", "")).lower()
             mapping = get_session_mapping()
-            filtered = {k: v for k, v in mapping.items() if query in k.lower() or query in v.lower()}
+            filtered = {
+                k: v for k, v in mapping.items() if query in k.lower() or query in v.lower()
+            }
             res_body = json.dumps({"mapping": filtered, "count": len(filtered)}).encode("utf-8")
             self._send_response(200, "application/json; charset=utf-8", res_body)
 
@@ -1851,7 +1862,6 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
         glob_pattern = str(data.get("glob", "*.log"))
         in_place = bool(data.get("in_place", False))
         backup_ext = data.get("backup_ext")
-        jobs = int(data.get("jobs", 1))
         mode_str = str(data.get("mode", "redact"))
         hash_key_val = data.get("hash_key")
         hash_key = str(hash_key_val).encode("utf-8") if hash_key_val is not None else None
@@ -1872,7 +1882,9 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
                 return
             if p.is_dir():
                 if not recursive:
-                    self._send_error_json(400, f"{p} is a directory (use recursive option to process directories)")
+                    self._send_error_json(
+                        400, f"{p} is a directory (use recursive option to process directories)"
+                    )
                     return
                 matching = sorted([f for f in p.rglob(glob_pattern) if f.is_file()])
                 input_paths.extend(matching)
@@ -1925,31 +1937,46 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
                         dry_run=dry_run,
                     )
                 elif output_param:
-                    if out_dir is not None:
-                        dst_file = out_dir / f_path.name
-                    else:
-                        dst_file = Path(output_param)
+                    dst_file = out_dir / f_path.name if out_dir is not None else Path(output_param)
                     if dry_run:
-                        with open(f_path, "r", encoding="utf-8") as src:
+                        with open(f_path, encoding="utf-8") as src:
                             counts = anonymize_stream(
-                                src, None, rules, mode_obj,
-                                allow_domains=allow_domains, allow_ips=allow_ips,
-                                json_keys=json_keys, parse_json=parse_json,
+                                src,
+                                None,
+                                rules,
+                                mode_obj,
+                                allow_domains=allow_domains,
+                                allow_ips=allow_ips,
+                                json_keys=json_keys,
+                                parse_json=parse_json,
                             )
                     else:
-                        with open(f_path, "r", encoding="utf-8") as src, open(dst_file, "w", encoding="utf-8") as dst:
+                        with (
+                            open(f_path, encoding="utf-8") as src,
+                            open(dst_file, "w", encoding="utf-8") as dst,
+                        ):
                             counts = anonymize_stream(
-                                src, dst, rules, mode_obj,
-                                allow_domains=allow_domains, allow_ips=allow_ips,
-                                json_keys=json_keys, parse_json=parse_json,
+                                src,
+                                dst,
+                                rules,
+                                mode_obj,
+                                allow_domains=allow_domains,
+                                allow_ips=allow_ips,
+                                json_keys=json_keys,
+                                parse_json=parse_json,
                             )
                 else:
                     # Dry run or count matches
-                    with open(f_path, "r", encoding="utf-8") as src:
+                    with open(f_path, encoding="utf-8") as src:
                         counts = anonymize_stream(
-                            src, None, rules, mode_obj,
-                            allow_domains=allow_domains, allow_ips=allow_ips,
-                            json_keys=json_keys, parse_json=parse_json,
+                            src,
+                            None,
+                            rules,
+                            mode_obj,
+                            allow_domains=allow_domains,
+                            allow_ips=allow_ips,
+                            json_keys=json_keys,
+                            parse_json=parse_json,
                         )
                 for k, v in counts.items():
                     total_counts[k] = total_counts.get(k, 0) + v
@@ -1960,14 +1987,16 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
         if hasattr(mode_obj, "get_mapping"):
             update_session_mapping(mode_obj.get_mapping())
 
-        res_body = json.dumps({
-            "success": len(errors) == 0,
-            "processed_files": processed_files,
-            "files_count": len(processed_files),
-            "counts": total_counts,
-            "total": sum(total_counts.values()),
-            "errors": errors,
-        }).encode("utf-8")
+        res_body = json.dumps(
+            {
+                "success": len(errors) == 0,
+                "processed_files": processed_files,
+                "files_count": len(processed_files),
+                "counts": total_counts,
+                "total": sum(total_counts.values()),
+                "errors": errors,
+            }
+        ).encode("utf-8")
         self._send_response(200, "application/json; charset=utf-8", res_body)
 
     def _handle_post_config(self, data: dict[str, Any]) -> None:
@@ -2020,12 +2049,14 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
         except Exception:
             reloaded_config = {}
 
-        res_body = json.dumps({
-            "success": True,
-            "config_file": str(target_path),
-            "config": reloaded_config,
-            "raw_toml": toml_to_write,
-        }).encode("utf-8")
+        res_body = json.dumps(
+            {
+                "success": True,
+                "config_file": str(target_path),
+                "config": reloaded_config,
+                "raw_toml": toml_to_write,
+            }
+        ).encode("utf-8")
         self._send_response(200, "application/json; charset=utf-8", res_body)
 
     def _handle_post_custom_rules(self, data: dict[str, Any]) -> None:
@@ -2085,7 +2116,9 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
                 rewritten, matches = anonymize_line(line, compiled_rules, mode_obj)
                 out_lines.append(rewritten)
                 for m in matches:
-                    matches_info.append({"start": m[0], "end": m[1], "kind": m[2], "matched_text": m[3]})
+                    matches_info.append(
+                        {"start": m[0], "end": m[1], "kind": m[2], "matched_text": m[3]}
+                    )
             anonymized_text = "".join(out_lines)
 
         saved_path = None
@@ -2096,14 +2129,16 @@ class AnonymizerWebHandler(http.server.BaseHTTPRequestHandler):
             p.write_text(rule_toml, encoding="utf-8")
             saved_path = str(p)
 
-        res_body = json.dumps({
-            "valid": True,
-            "rules_count": len(parsed_rules),
-            "rules": parsed_rules,
-            "matches": matches_info,
-            "anonymized_text": anonymized_text,
-            "saved_path": saved_path,
-        }).encode("utf-8")
+        res_body = json.dumps(
+            {
+                "valid": True,
+                "rules_count": len(parsed_rules),
+                "rules": parsed_rules,
+                "matches": matches_info,
+                "anonymized_text": anonymized_text,
+                "saved_path": saved_path,
+            }
+        ).encode("utf-8")
         self._send_response(200, "application/json; charset=utf-8", res_body)
 
     def _send_response(self, code: int, content_type: str, data: bytes) -> None:
@@ -2145,8 +2180,12 @@ def run_ui_cli() -> None:
         prog="log-anonymizer-ui",
         description="Launch the interactive Web UI playground for log-anonymizer.",
     )
-    parser.add_argument("--host", default="127.0.0.1", help="Host address to bind (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8000, help="Port number to bind (default: 8000)")
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="Host address to bind (default: 127.0.0.1)"
+    )
+    parser.add_argument(
+        "--port", type=int, default=8000, help="Port number to bind (default: 8000)"
+    )
     args = parser.parse_args()
     run_web_ui(host=args.host, port=args.port)
 

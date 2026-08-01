@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from log_anonymizer.detectors import Match
-from log_anonymizer.modes import Mode, RedactMode, build_mode
+from log_anonymizer.modes import Mode, build_mode
 from log_anonymizer.rules import Rule, resolve_rules
 
 
@@ -28,14 +28,12 @@ def _filter_matches(
     filtered: list[Match] = []
     for match in matches:
         start, end, kind, matched_text = match
-        if kind == "email" and domain_set:
-            if "@" in matched_text:
-                domain = matched_text.rsplit("@", 1)[1].lower()
-                if domain in domain_set:
-                    continue
-        elif kind in ("ipv4", "ipv6") and ip_set:
-            if matched_text.strip().lower() in ip_set:
+        if kind == "email" and domain_set and "@" in matched_text:
+            domain = matched_text.rsplit("@", 1)[1].lower()
+            if domain in domain_set:
                 continue
+        elif kind in ("ipv4", "ipv6") and ip_set and matched_text.strip().lower() in ip_set:
+            continue
         filtered.append(match)
 
     return filtered
@@ -52,9 +50,7 @@ def _should_process_json_key(path: str, json_keys_set: set[str] | None) -> bool:
     if clean_path in json_keys_set:
         return True
     key_name = clean_path.rsplit(".", 1)[-1]
-    if key_name in json_keys_set:
-        return True
-    return False
+    return key_name in json_keys_set
 
 
 def _anonymize_json_node(
@@ -120,9 +116,9 @@ def anonymize_json_line(
     rules: Iterable[Rule],
     mode: Mode,
     *,
-    json_keys: Iterable[str] | None = None,
     allow_domains: Iterable[str] | None = None,
     allow_ips: Iterable[str] | None = None,
+    json_keys: Iterable[str] | None = None,
 ) -> tuple[str, list[Match]] | None:
     """Parse *line* as JSON and recursively anonymize string fields.
 
@@ -134,7 +130,7 @@ def anonymize_json_line(
     except (json.JSONDecodeError, ValueError, TypeError):
         return None
 
-    if not isinstance(data, (dict, list)):
+    if not isinstance(data, dict | list):
         return None
 
     rule_list = list(rules)
@@ -324,4 +320,3 @@ class Anonymizer:
 
     def save_mapping(self, path: str | Path) -> None:
         self.mode.save_mapping(path)
-

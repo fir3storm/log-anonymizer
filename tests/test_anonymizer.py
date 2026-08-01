@@ -223,4 +223,3 @@ def test_anonymizer_class_high_level_api(tmp_path: Path) -> None:
     assert counts == {"email": 1}
     assert "<<<EMAIL_2>>>" in dst.read_text(encoding="utf-8")
     assert map_file.exists()
-

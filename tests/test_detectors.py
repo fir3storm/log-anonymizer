@@ -248,7 +248,12 @@ class TestGcpApiKeyDetector:
         assert matched_texts(detect_gcp_api_key, text) == [key]
 
     def test_rejects_invalid_gcp_api_key_shapes(self) -> None:
-        assert matched_texts(detect_gcp_api_key, "bad=AIzaSyShort and BIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p") == []
+        assert (
+            matched_texts(
+                detect_gcp_api_key, "bad=AIzaSyShort and BIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p"
+            )
+            == []
+        )
 
 
 class TestMacAddressDetector:
@@ -318,7 +323,13 @@ class TestAzureConnectionStringDetector:
         assert matched_texts(detect_azure_connection_string, text) == [conn]
 
     def test_rejects_invalid_connection_strings(self) -> None:
-        assert matched_texts(detect_azure_connection_string, "bad=DefaultEndpointsProtocol=https;AccountName=myaccount") == []
+        assert (
+            matched_texts(
+                detect_azure_connection_string,
+                "bad=DefaultEndpointsProtocol=https;AccountName=myaccount",
+            )
+            == []
+        )
 
 
 class TestAzureSasTokenDetector:
@@ -330,4 +341,3 @@ class TestAzureSasTokenDetector:
 
     def test_rejects_invalid_sas_tokens(self) -> None:
         assert matched_texts(detect_azure_sas_token, "bad=sv=202-08-04") == []
-

@@ -298,7 +298,9 @@ def test_cli_in_place_rejects_stdin(capsys: pytest.CaptureFixture[str]) -> None:
     assert "cannot read from stdin" in captured.err
 
 
-def test_cli_in_place_rejects_output_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_in_place_rejects_output_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     log_file = tmp_path / "app.log"
     out_file = tmp_path / "out.log"
     log_file.write_text("user=alice@example.com\n", encoding="utf-8")
@@ -310,7 +312,9 @@ def test_cli_in_place_rejects_output_flag(tmp_path: Path, capsys: pytest.Capture
     assert "cannot be used together" in captured.err
 
 
-def test_cli_rejects_backup_ext_without_in_place(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_rejects_backup_ext_without_in_place(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     log_file = tmp_path / "app.log"
     log_file.write_text("user=alice@example.com\n", encoding="utf-8")
 
@@ -354,7 +358,9 @@ def test_cli_recursive_custom_glob(tmp_path: Path) -> None:
     log_file.write_text("user=bob@example.com\n", encoding="utf-8")
 
     out_file = tmp_path / "out.txt"
-    exit_code = cli.main(["--input", str(log_dir), "-r", "--glob", "*.txt", "--output", str(out_file)])
+    exit_code = cli.main(
+        ["--input", str(log_dir), "-r", "--glob", "*.txt", "--output", str(out_file)]
+    )
 
     assert exit_code == 0
     content = out_file.read_text(encoding="utf-8")
@@ -393,7 +399,9 @@ def test_cli_parallel_jobs_output_file(tmp_path: Path) -> None:
     log1.write_text("alice@example.com\n", encoding="utf-8")
     log2.write_text("bob@example.com\n", encoding="utf-8")
 
-    exit_code = cli.main(["--input", str(log1), "--input", str(log2), "-j", "2", "--output", str(out_file)])
+    exit_code = cli.main(
+        ["--input", str(log1), "--input", str(log2), "-j", "2", "--output", str(out_file)]
+    )
 
     assert exit_code == 0
     content = out_file.read_text(encoding="utf-8")
@@ -407,14 +415,21 @@ def test_cli_parallel_jobs_mapping_file(tmp_path: Path) -> None:
     log1.write_text("alice@example.com\n", encoding="utf-8")
     log2.write_text("bob@example.com\n", encoding="utf-8")
 
-    exit_code = cli.main([
-        "--input", str(log1),
-        "--input", str(log2),
-        "-i",
-        "-j", "2",
-        "--mode", "placeholder",
-        "--mapping-file", str(map_file),
-    ])
+    exit_code = cli.main(
+        [
+            "--input",
+            str(log1),
+            "--input",
+            str(log2),
+            "-i",
+            "-j",
+            "2",
+            "--mode",
+            "placeholder",
+            "--mapping-file",
+            str(map_file),
+        ]
+    )
 
     assert exit_code == 0
     assert map_file.exists()
@@ -438,7 +453,9 @@ def test_cli_config_explicit_file(tmp_path: Path) -> None:
     config_file = tmp_path / "anon.toml"
     config_file.write_text('mode = "placeholder"\n', encoding="utf-8")
 
-    exit_code = cli.main(["--config", str(config_file), "--input", str(log_file), "--output", str(out_file)])
+    exit_code = cli.main(
+        ["--config", str(config_file), "--input", str(log_file), "--output", str(out_file)]
+    )
 
     assert exit_code == 0
     assert "<<<EMAIL_1>>>" in out_file.read_text(encoding="utf-8")
@@ -479,8 +496,7 @@ def test_cli_config_auto_detect_pyproject_toml(
     monkeypatch.chdir(tmp_path)
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(
-        "[tool.log-anonymizer]\n"
-        'mode = "placeholder"\n',
+        "[tool.log-anonymizer]\n" 'mode = "placeholder"\n',
         encoding="utf-8",
     )
 
@@ -510,4 +526,3 @@ def test_cli_flag_overrides_config_defaults(
 
     assert exit_code == 0
     assert "[REDACTED:EMAIL]" in out_file.read_text(encoding="utf-8")
-

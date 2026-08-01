@@ -135,4 +135,3 @@ class TestBuildMode:
     def test_rejects_unknown_mode(self) -> None:
         with pytest.raises(ValueError, match="unknown mode"):
             build_mode("bogus")
-

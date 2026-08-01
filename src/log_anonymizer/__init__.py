@@ -6,4 +6,3 @@ from log_anonymizer.anonymizer import Anonymizer
 __all__ = ["__version__", "Anonymizer"]
 
 __version__ = "0.1.0"
-

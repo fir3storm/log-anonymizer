@@ -227,4 +227,3 @@ def detect_azure_connection_string(text: str) -> Iterator[Match]:
 
 def detect_azure_sas_token(text: str) -> Iterator[Match]:
     yield from _iter_matches(text, _AZURE_SAS_TOKEN_RE, "azure_sas_token")
-

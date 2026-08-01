@@ -100,5 +100,3 @@ def build_mode(name: str, *, hash_key: bytes | None = None, hash_length: int = 8
     if name == "placeholder":
         return PlaceholderMode()
     raise ValueError(f"unknown mode: {name!r}")
-
-

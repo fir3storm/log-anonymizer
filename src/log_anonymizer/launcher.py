@@ -4,14 +4,12 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 import webbrowser
 from pathlib import Path
 
-from log_anonymizer.anonymizer import Anonymizer, anonymize_stream
-from log_anonymizer.modes import build_mode
-from log_anonymizer.rules import builtin_rules, resolve_rules
+from log_anonymizer.anonymizer import Anonymizer
+from log_anonymizer.rules import builtin_rules
 from log_anonymizer.web import run_web_ui
 
 
@@ -109,7 +107,9 @@ def action_anonymize_text() -> None:
     raw_text = "\n".join(lines) + "\n"
     mode_str, hash_key, hash_length = prompt_mode()
     domains_str = prompt("Allowed domains (comma separated, e.g. company.com)")
-    allow_domains = [d.strip() for d in domains_str.split(",") if d.strip()] if domains_str else None
+    allow_domains = (
+        [d.strip() for d in domains_str.split(",") if d.strip()] if domains_str else None
+    )
 
     ips_str = prompt("Allowed IPs (comma separated, e.g. 127.0.0.1)")
     allow_ips = [i.strip() for i in ips_str.split(",") if i.strip()] if ips_str else None
@@ -301,7 +301,9 @@ def action_view_config() -> None:
             break
 
     if not found:
-        print("No configuration file (.log-anonymizer.toml or pyproject.toml) found in current working directory.")
+        print(
+            "No configuration file (.log-anonymizer.toml or pyproject.toml) found in current working directory."
+        )
         print("Default settings are in effect.")
 
 

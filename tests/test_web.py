@@ -42,7 +42,9 @@ def test_index_page(web_server: str) -> None:
         assert "output-text" in html_content
         assert "Live Playground" in html_content
         assert "Local Batch Manager" in html_content
-        assert "Config &amp; Custom Rules" in html_content or "Config & Custom Rules" in html_content
+        assert (
+            "Config &amp; Custom Rules" in html_content or "Config & Custom Rules" in html_content
+        )
         assert "Reversible Mapping Portal" in html_content
 
 

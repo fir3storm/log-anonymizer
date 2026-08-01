@@ -201,7 +201,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _as_list(val: Any) -> list[str]:
     if isinstance(val, str):
         return [val]
-    if isinstance(val, (list, tuple)):
+    if isinstance(val, list | tuple):
         return [str(item) for item in val]
     return []
 
@@ -270,11 +270,19 @@ def _apply_config_defaults(parser: argparse.ArgumentParser, config: dict[str, An
         defaults["disable"] = _as_list(val)
     if (val := _get_config_option(config, "enable")) is not None:
         defaults["enable"] = _as_list(val)
-    if (val := _get_config_option(config, "allow-domain", "allow_domain", "allow-domains", "allow_domains")) is not None:
+    if (
+        val := _get_config_option(
+            config, "allow-domain", "allow_domain", "allow-domains", "allow_domains"
+        )
+    ) is not None:
         defaults["allow_domain"] = _as_list(val)
-    if (val := _get_config_option(config, "allow-ip", "allow_ip", "allow-ips", "allow_ips")) is not None:
+    if (
+        val := _get_config_option(config, "allow-ip", "allow_ip", "allow-ips", "allow_ips")
+    ) is not None:
         defaults["allow_ip"] = _as_list(val)
-    if (val := _get_config_option(config, "json-key", "json_key", "json-keys", "json_keys")) is not None:
+    if (
+        val := _get_config_option(config, "json-key", "json_key", "json-keys", "json_keys")
+    ) is not None:
         defaults["json_key"] = _as_list(val)
     if (val := _get_config_option(config, "json", "parse_json", "parse-json")) is not None:
         defaults["parse_json"] = bool(val)
@@ -317,7 +325,7 @@ def _process_in_place(
     dry_run: bool = False,
 ) -> dict[str, int]:
     if dry_run:
-        with open(file_path, "r", encoding="utf-8") as src:
+        with open(file_path, encoding="utf-8") as src:
             return anonymize_stream(
                 src,
                 None,
@@ -335,7 +343,7 @@ def _process_in_place(
             mode="w", encoding="utf-8", dir=file_path.parent, delete=False
         ) as temp_file:
             temp_path = Path(temp_file.name)
-            with open(file_path, "r", encoding="utf-8") as src:
+            with open(file_path, encoding="utf-8") as src:
                 counts = anonymize_stream(
                     src,
                     temp_file,
@@ -396,7 +404,7 @@ def _process_file_worker(
             return file_path, None, counts, mode.get_mapping(), None
         else:
             if dry_run:
-                with open(file_path, "r", encoding="utf-8") as src:
+                with open(file_path, encoding="utf-8") as src:
                     counts = anonymize_stream(
                         src,
                         None,
@@ -410,7 +418,7 @@ def _process_file_worker(
                 return file_path, None, counts, mode.get_mapping(), None
             else:
                 buf = io.StringIO()
-                with open(file_path, "r", encoding="utf-8") as src:
+                with open(file_path, encoding="utf-8") as src:
                     counts = anonymize_stream(
                         src,
                         buf,
@@ -454,7 +462,7 @@ def _process_file_thread_worker(
             return file_path, None, counts, mode.get_mapping(), None
         else:
             if dry_run:
-                with open(file_path, "r", encoding="utf-8") as src:
+                with open(file_path, encoding="utf-8") as src:
                     counts = anonymize_stream(
                         src,
                         None,
@@ -468,7 +476,7 @@ def _process_file_thread_worker(
                 return file_path, None, counts, mode.get_mapping(), None
             else:
                 buf = io.StringIO()
-                with open(file_path, "r", encoding="utf-8") as src:
+                with open(file_path, encoding="utf-8") as src:
                     counts = anonymize_stream(
                         src,
                         buf,
@@ -704,7 +712,7 @@ def main(argv: list[str] | None = None) -> int:
                 for k, v in f_counts.items():
                     total_counts[k] = total_counts.get(k, 0) + v
 
-                if hasattr(mode, "_mapping") and isinstance(getattr(mode, "_mapping"), dict):
+                if hasattr(mode, "_mapping") and isinstance(mode._mapping, dict):
                     mode._mapping.update(f_mapping)
 
                 if dest is not None and text_out is not None:
@@ -738,7 +746,9 @@ def main(argv: list[str] | None = None) -> int:
         with contextlib.ExitStack() as stack:
             sources: list[TextIO]
             if input_paths:
-                sources = [stack.enter_context(open(path, encoding="utf-8")) for path in input_paths]
+                sources = [
+                    stack.enter_context(open(path, encoding="utf-8")) for path in input_paths
+                ]
             else:
                 sources = [sys.stdin]
 
