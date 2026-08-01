@@ -22,17 +22,55 @@ Redact PII and secrets from log files locally with regex-based detectors, an int
 
 ---
 
-## 💻 Interactive Terminal Launcher & Web Control Center
+## 💻 Interactive Terminal Menu Launcher
 
-Launch the interactive console menu launcher or the local Web UI Control Center:
+`log-anonymizer` includes a full-featured, prompt-driven console control menu launcher ([`src/log_anonymizer/launcher.py`](file:///D:/My%20Softwares/No%20name/log-anonymizer/src/log_anonymizer/launcher.py)) so you can operate every capability of the tool without remembering complex CLI flags.
+
+Launch the menu using either command:
 
 ```bash
-# Launch interactive terminal control menu:
 log-anonymizer --menu
-# Or using entry point:
+# Or via dedicated script entry point:
 log-anonymizer-menu
+```
 
-# Launch Web Control Center (opens browser automatically at http://127.0.0.1:8000):
+### Menu Options Breakdown
+
+```text
+==============================================================
+🔒  LOG ANONYMIZER - INTERACTIVE CONTROL MENU  🔒
+==============================================================
+
+Select an action:
+  [1] 🌐 Launch Web Control Center (Opens in Browser)
+  [2] 📝 Anonymize Raw Log Text (Terminal Playground)
+  [3] 📁 Anonymize a Log File
+  [4] 📂 Batch Anonymize a Directory (Multi-Core / Parallel)
+  [5] 🛡️  View Built-in Detectors & Rules
+  [6] 🔑 Search & Revert Mapping File (map.json)
+  [7] ⚙️  View Active Configuration
+  [8] ❌ Exit
+--------------------------------------------------------------
+```
+
+| Option | Name | Description & Workflow |
+| --- | --- | --- |
+| **`[1]`** | **Launch Web Control Center** | Binds local server, opens `http://127.0.0.1:8000/` automatically in default browser. |
+| **`[2]`** | **Anonymize Raw Log Text** | Terminal text playground. Paste multi-line raw log snippets, choose mode (`redact`/`hash`/`placeholder`), specify allowlist domains/IPs, and preview clean output instantly. |
+| **`[3]`** | **Anonymize a Log File** | Single-file processing wizard. Prompts for input/output paths or `--in-place` with backup file options, mode selection, and mapping export. |
+| **`[4]`** | **Batch Anonymize Directory** | Multi-file directory batch processor. Prompts for target directory, glob pattern (`*.log`), parallel worker jobs (`-j 4`), in-place updating, and executes multi-core processing. |
+| **`[5]`** | **View Built-in Detectors** | Displays interactive table of all 25 built-in detectors with default status (ON/OFF) and regex description. |
+| **`[6]`** | **Search & Revert Mapping** | Loads `map.json` mapping files generated in `placeholder` or `hash` mode. Search tokens (`<<<EMAIL_1>>>`) to look up original values or de-anonymize strings. |
+| **`[7]`** | **View Active Config** | Inspects loaded settings from `.log-anonymizer.toml` or `pyproject.toml` in current directory. |
+| **`[8]`** | **Exit** | Cleanly exits the launcher console loop. |
+
+---
+
+## 🌐 Interactive Web Control Center
+
+Launch an interactive local Web UI with side-by-side log comparison, real-time metrics, detector toggles, sample logs loader, custom rules tester, mapping viewer, and file upload/download:
+
+```bash
 log-anonymizer --web-ui
 # Or launch directly with custom port:
 log-anonymizer-ui --port 8080
